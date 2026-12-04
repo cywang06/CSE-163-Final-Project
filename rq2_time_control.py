@@ -400,6 +400,7 @@ def plot_differences(diffs, name, folder, margin=EQUIV_MARGIN):
                     capsize=4, label=pair)
     ax.set_xticks(range(len(GAP_LABELS)))
     ax.set_xticklabels(GAP_LABELS)
+    ax.set_ylim(-3, 3)
     ax.set_title("Difference in upset rate between time controls")
     ax.set_xlabel("Rating gap bin (points)")
     ax.set_ylabel("Difference (percentage points), 95% CI")
