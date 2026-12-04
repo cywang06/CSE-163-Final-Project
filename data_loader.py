@@ -29,6 +29,18 @@ COMMON_COLUMNS = [
     "white_player", "black_player",
 ]
 
+# The variation comes after one of these in an opening name
+FAMILY_SEPARATORS = r"[:|,]"
+# Numbered duplicates such as "Sicilian Defense #2"
+NUMBER_SUFFIX = r"#\d+"
+# Different names for the same opening family
+OPENING_ALIASES = {
+    "Nimzowitsch-Larsen Attack": "Nimzo-Larsen Attack",
+    "Petrov": "Petrov's Defense",
+    "Russian Game": "Petrov's Defense",
+    "Robatsch (Modern) Defense": "Modern Defense",
+}
+
 
 def parse_time_control(tc, base_unit=1):
     """Return the estimated game duration in seconds, or None.
@@ -63,10 +75,23 @@ def classify_time_control(duration):
 
 
 def opening_family(name):
-    """Keep only the part of an opening name before the first colon."""
+    """Return the opening family: the main name of an opening.
+
+    Keeps only the part before the first ":", "|" or "," (the variation
+    comes after these), removes numbered suffixes like "#2", and merges
+    different names for the same opening (see OPENING_ALIASES). Returns
+    None when the name is missing.
+    """
     if not isinstance(name, str) or name.strip() in ("", "?"):
         return None
-    return name.split(":")[0].strip()
+
+    family = re.split(FAMILY_SEPARATORS, name)[0]
+    family = re.sub(NUMBER_SUFFIX, "", family)
+    family = family.strip()
+
+    if family in OPENING_ALIASES:
+        family = OPENING_ALIASES[family]
+    return family
 
 
 def read_pgn_headers(lines, max_games=None):

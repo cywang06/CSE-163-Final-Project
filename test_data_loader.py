@@ -77,6 +77,24 @@ def test_opening_family():
     assert dl.opening_family(None) is None
 
 
+def test_opening_family_normalizes_names():
+    # Kaggle uses "|" before the variation
+    name = "King's Gambit Accepted | Fischer Defense"
+    assert dl.opening_family(name) == "King's Gambit Accepted"
+    # Old Lichess names use "," before the variation
+    name = "King's Gambit Declined, Petrov's Defense"
+    assert dl.opening_family(name) == "King's Gambit Declined"
+    # Numbered duplicates are merged
+    assert dl.opening_family("Sicilian Defense #2") == "Sicilian Defense"
+    # Different spellings of the same opening are merged
+    name = "Nimzowitsch-Larsen Attack"
+    assert dl.opening_family(name) == "Nimzo-Larsen Attack"
+    assert dl.opening_family("Russian Game: Classical") == "Petrov's Defense"
+    # Running it twice gives the same answer
+    once = dl.opening_family("Pirc Defense #4")
+    assert dl.opening_family(once) == once
+
+
 def test_read_pgn_headers_counts_games():
     games = list(dl.read_pgn_headers(io.StringIO(sample_pgn())))
     assert len(games) == 9
