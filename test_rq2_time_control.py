@@ -130,6 +130,106 @@ def test_figures_are_saved():
         assert os.path.basename(paths[2]) == "rq2_test_upset_rate_by_gap.png"
 
 
+def test_cramers_v():
+    # All bullet games are upsets, no blitz games are: a perfect link.
+    # chi2_contingency uses Yates' correction on 2x2 tables, so V is
+    # slightly below 1.
+    strong = rq2.upset_test(big_table(100, 0))
+    assert 0.95 < strong["cramers_v"] <= 1.0
+    none = rq2.upset_test(big_table(30, 30))
+    assert none["cramers_v"] == 0
+
+
+def test_tost_p_value():
+    # difference 0 with a tiny standard error: clearly equivalent
+    assert rq2.tost_p_value(0.0, 0.002) < 0.001
+    # difference of 5 points: clearly not within +/- 2 points
+    assert rq2.tost_p_value(0.05, 0.005) > 0.99
+    # exactly on the margin: p = 0.5
+    assert abs(rq2.tost_p_value(0.02, 0.01) - 0.5) < 1e-9
+
+
+def test_pairwise_differences_equivalent():
+    """Equal upset rates with many games are shown to be equivalent."""
+    diffs = rq2.pairwise_differences(big_table(3000, 3000, n=10000))
+    row = diffs.iloc[0]
+    assert row["pair"] == "bullet - blitz"
+    assert row["difference"] == 0
+    assert row["ci_low"] < 0 < row["ci_high"]
+    assert bool(row["equivalent"])
+
+
+def test_pairwise_differences_big_gap_not_equivalent():
+    diffs = rq2.pairwise_differences(big_table(50, 10))
+    row = diffs.iloc[0]
+    assert abs(row["difference"] - 0.4) < 1e-9
+    assert row["ci_low"] > 0
+    assert not bool(row["equivalent"])
+
+
+def test_small_sample_is_not_equivalent():
+    """No difference but few games: NOT shown to be equivalent.
+
+    This is the point of the grader's comment: no significant
+    difference is not the same as showing the rates are equal.
+    """
+    df = big_table(10, 10, n=40)
+    assert rq2.upset_test(df)["p_value"] > 0.5
+    row = rq2.pairwise_differences(df).iloc[0]
+    assert not bool(row["equivalent"])
+
+
+def test_decisive_upset_rates():
+    df = rq2.prepare_rq2(games([
+        (1550, 1500, "1-0", "blitz"),       # higher wins
+        (1550, 1500, "0-1", "blitz"),       # upset
+        (1550, 1500, "1/2-1/2", "blitz"),   # draw: removed
+        (1550, 1500, "0-1", "bullet"),      # upset
+    ]))
+    rates, _ = rq2.decisive_upset_rates(df)
+    blitz = rates[rates["time_control"] == "blitz"].iloc[0]
+    assert blitz["upset_share_decisive"] == 0.5
+    bullet = rates[rates["time_control"] == "bullet"].iloc[0]
+    assert bullet["upset_share_decisive"] == 1.0
+
+
+def test_elo_expected():
+    assert rq2.elo_expected(0) == 0.5
+    assert abs(rq2.elo_expected(400) - 10 / 11) < 1e-9
+
+
+def test_higher_rated_results():
+    df = rq2.prepare_rq2(games([
+        (1550, 1500, "1-0", "blitz"),       # higher wins, gap 50
+        (1550, 1500, "1/2-1/2", "blitz"),   # draw, gap 50
+    ]))
+    row = rq2.higher_rated_results(df).iloc[0]
+    assert row["gap_bin"] == "1-50"
+    assert row["higher_win_rate"] == 0.5
+    assert row["higher_score"] == 0.75
+    assert abs(row["elo_expected_score"] - rq2.elo_expected(50)) < 1e-9
+
+
+def test_capped_sensitivity():
+    df = big_table(30, 30, n=100)
+    df["white_player"] = ["p%d" % (i % 20) for i in range(len(df))]
+    df["black_player"] = ["q%d" % (i % 25) for i in range(len(df))]
+    runs = rq2.capped_sensitivity(df, k=1, n_seeds=3)
+    assert len(runs) == 3 * len(rq2.GAP_LABELS)
+    # 45 players, each in at most one game, two players per game
+    assert runs.groupby("seed")["games"].sum().max() <= 22
+    summary = rq2.summarize_sensitivity(runs)
+    assert set(summary["k"]) == {1}
+
+
+def test_differences_figure_is_saved():
+    diffs = rq2.pairwise_differences(big_table(30, 20))
+    with tempfile.TemporaryDirectory() as folder:
+        path = rq2.plot_differences(diffs, "Test", folder)
+        assert os.path.basename(path) == "rq2_test_upset_differences.png"
+        assert os.path.exists(path)
+
+
 def main():
     """Run every test function in this file without pytest."""
     tests = [value for name, value in sorted(globals().items())
