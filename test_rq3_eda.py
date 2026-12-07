@@ -9,6 +9,7 @@ import pandas as pd
 
 import kaggle_plots
 import rq3_eda
+from stats_utils import wilson_ci
 
 
 def test_rq3_outputs() -> None:
@@ -69,9 +70,24 @@ def test_rating_gap_win_rate_includes_draws() -> None:
     assert rates["mean"].tolist() == [0.5, 0.0]
 
 
+def test_rating_gap_ci_columns() -> None:
+    """Each bin's CI is the Wilson interval for its wins and games."""
+    games = pd.DataFrame({
+        "white_rating": [1500] * 4,
+        "black_rating": [1500] * 4,
+        "winner": ["white", "white", "white", "black"],
+    })
+    rates = kaggle_plots.win_rate_by_rating_gap(games)
+    low, high = wilson_ci(3, 4)
+    assert rates["mean"].tolist() == [0.75]
+    assert rates["ci_low"].tolist() == [low]
+    assert rates["ci_high"].tolist() == [high]
+
+
 def main() -> None:
     """Run the RQ3 tests without requiring pytest."""
-    for test in (test_rq3_outputs, test_rating_gap_win_rate_includes_draws):
+    for test in (test_rq3_outputs, test_rating_gap_win_rate_includes_draws,
+                 test_rating_gap_ci_columns):
         test()
         print("passed:", test.__name__)
 

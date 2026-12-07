@@ -31,10 +31,17 @@ def main() -> None:
         "1-0": "white", "0-1": "black", "1/2-1/2": "draw",
     }))
     assert plot_data["winner"].notna().all()
-    rates = kaggle_plots.win_rate_by_rating_gap(plot_data)
-    assert rates["size"].sum() == len(games)
     kaggle_plots.plot_outcomes(plot_data, folder)
-    kaggle_plots.plot_win_rate_by_rating_gap(plot_data, folder)
+
+    # The models predict White win vs Black win, so this figure uses
+    # decisive games only.
+    decisive = plot_data[plot_data["winner"] != "draw"]
+    rates = kaggle_plots.win_rate_by_rating_gap(decisive)
+    assert rates["size"].sum() == len(decisive)
+    rates.round(4).to_csv(folder / "win_rate_by_rating_gap.csv")
+    kaggle_plots.plot_win_rate_by_rating_gap(
+        decisive, folder,
+        title="White's win rate by rating difference (decisive games)")
     print(games.shape)
     print(plot_data["winner"].value_counts())
     print(f"Saved results to {folder}")

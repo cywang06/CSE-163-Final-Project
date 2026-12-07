@@ -13,6 +13,8 @@ three model types).
 This is done twice: on the player-disjoint split (main result) and on a
 random split by game (to see whether repeated players inflate scores).
 """
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -29,6 +31,7 @@ from sklearn.tree import DecisionTreeClassifier
 from rq3_features import add_label, build_features
 from rq3_split import (SEED, TEST_FRAC, load_decisive_games,
                        player_disjoint_split)
+from stats_utils import holm
 
 CV_FOLDS = 5
 N_BOOTSTRAP = 1000
@@ -36,10 +39,11 @@ CONFIDENCE = 0.95
 ALPHA = 0.05
 RANDOM_TEST_SIZE = 0.2
 MAX_ITER = 1000
-RESULTS_CSV = 'rq3_results.csv'
-MCNEMAR_CSV = 'rq3_mcnemar.csv'
-IMPORTANCE_CSV = 'rq3_feature_importance.csv'
-FIGURE_PNG = 'rq3_accuracy_ci.png'
+FOLDER = Path('figures') / 'rq3'
+RESULTS_CSV = FOLDER / 'model_results.csv'
+MCNEMAR_CSV = FOLDER / 'mcnemar.csv'
+IMPORTANCE_CSV = FOLDER / 'feature_importance.csv'
+FIGURE_PNG = FOLDER / 'accuracy_ci.png'
 FEATURE_SETS = {'ratings only': False, 'ratings + opening': True}
 METRICS = {'accuracy': accuracy_score, 'precision': precision_score,
            'recall': recall_score, 'f1': f1_score}
@@ -61,7 +65,7 @@ def model_grids() -> dict:
             {'max_depth': [3, 5, 8, None],
              'min_samples_leaf': [1, 20, 50]}),
         'random forest': (
-            RandomForestClassifier(random_state=SEED, n_jobs=-1),
+            RandomForestClassifier(random_state=SEED),
             {'n_estimators': [100, 300], 'max_depth': [5, 10, None],
              'min_samples_leaf': [1, 20]}),
     }
@@ -139,22 +143,6 @@ def mcnemar_exact(b: int, c: int) -> float:
     return binomtest(b, b + c, 0.5).pvalue
 
 
-def holm(p_values: list) -> list:
-    """
-    Returns Holm-adjusted p-values (same order as the input), capped
-    at 1.
-    """
-    m = len(p_values)
-    order = np.argsort(p_values)
-    adjusted = np.empty(m)
-    running_max = 0.0
-    for rank, i in enumerate(order):
-        value = min(1.0, (m - rank) * p_values[i])
-        running_max = max(running_max, value)
-        adjusted[i] = running_max
-    return list(adjusted)
-
-
 def evaluate(split_name: str, train: pd.DataFrame,
              test: pd.DataFrame) -> tuple:
     """
@@ -209,7 +197,7 @@ def random_split(games: pd.DataFrame) -> tuple:
                             random_state=SEED, stratify=games['white_win'])
 
 
-def plot_accuracy(results: pd.DataFrame, path: str = FIGURE_PNG) -> None:
+def plot_accuracy(results: pd.DataFrame, path: Path = FIGURE_PNG) -> None:
     """
     Saves a grouped bar chart of test accuracy with 95% bootstrap CIs:
     one panel per split, model types on the x-axis, one bar per feature
@@ -244,6 +232,7 @@ def plot_accuracy(results: pd.DataFrame, path: str = FIGURE_PNG) -> None:
 
 
 def main():
+    FOLDER.mkdir(parents=True, exist_ok=True)
     games = add_label(load_decisive_games())
 
     train, test, dropped = player_disjoint_split(games, TEST_FRAC)

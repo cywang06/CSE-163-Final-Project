@@ -9,8 +9,8 @@ import pandas as pd
 from sklearn.metrics import accuracy_score
 
 from rq3_features import add_label, build_features
-from rq3_models import (bootstrap_ci, bootstrap_diff_ci, holm,
-                        mcnemar_counts, mcnemar_exact, model_grids, tune)
+from rq3_models import (bootstrap_ci, bootstrap_diff_ci, mcnemar_counts,
+                        mcnemar_exact, model_grids, tune)
 
 
 def test_mcnemar_counts():
@@ -26,13 +26,6 @@ def test_mcnemar_exact():
     assert math.isclose(mcnemar_exact(60, 40), 0.0569, abs_tol=0.001)
     assert mcnemar_exact(5, 5) == 1.0
     assert mcnemar_exact(0, 0) == 1.0
-
-
-def test_holm():
-    """Hand-worked Holm example: 0.01, 0.04, 0.03 -> 0.03, 0.06, 0.06."""
-    adjusted = holm([0.01, 0.04, 0.03])
-    assert np.allclose(adjusted, [0.03, 0.06, 0.06])
-    assert holm([0.6, 0.9]) == [1.0, 1.0]
 
 
 def test_bootstrap_ci():
@@ -80,7 +73,6 @@ def test_higher_rated_always_wins():
 def main():
     test_mcnemar_counts()
     test_mcnemar_exact()
-    test_holm()
     test_bootstrap_ci()
     test_bootstrap_diff_ci_identical_models()
     test_higher_rated_always_wins()
